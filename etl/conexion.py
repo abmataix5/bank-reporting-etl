@@ -8,6 +8,9 @@ from pathlib import Path
 import oracledb
 from dotenv import load_dotenv
 
+# Por defecto, oracledb devuelve los NUMBER con decimales como float.
+oracledb.defaults.fetch_decimals = True
+
 RUTA_ENV = Path(__file__).resolve().parent.parent / ".env"
 
 VARIABLES = (

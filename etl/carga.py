@@ -17,6 +17,8 @@ class ResultadoCarga:
     id_carga: int
     periodo: str
     filas_por_fichero: dict[str, int]
+    filas_cargadas: int
+    filas_rechazadas: int
 
     @property
     def filas_leidas(self) -> int:
@@ -27,7 +29,9 @@ def cargar_periodo(conexion: oracledb.Connection, carpeta: Path) -> ResultadoCar
     periodo = _leer_periodo(carpeta)
     id_carga = _abrir_carga(conexion, periodo)
     try:
-        resultado = ResultadoCarga(id_carga, periodo, cargar_staging(conexion, id_carga, carpeta))
+        filas_por_fichero = cargar_staging(conexion, id_carga, carpeta)
+        cargadas, rechazadas = _validar_y_cargar_modelo(conexion, id_carga)
+        resultado = ResultadoCarga(id_carga, periodo, filas_por_fichero, cargadas, rechazadas)
         _completar_carga(conexion, resultado)
     except Exception as error:
         conexion.rollback()
@@ -57,13 +61,28 @@ def _abrir_carga(conexion: oracledb.Connection, periodo: str) -> int:
     return id_carga.getvalue()[0]
 
 
+def _validar_y_cargar_modelo(conexion: oracledb.Connection, id_carga: int) -> tuple[int, int]:
+    """Las reglas estan en PL/SQL, junto a los datos. Devuelve filas cargadas y rechazadas."""
+    with conexion.cursor() as cursor:
+        cursor.callproc("pkg_validacion.validar", [id_carga])
+        cargadas = cursor.callfunc("pkg_carga.cargar_modelo", int, [id_carga])
+        cursor.execute(
+            "select count(*) from etl_rechazos where id_carga = :id_carga", id_carga=id_carga
+        )
+        (rechazadas,) = cursor.fetchone()
+    return cargadas, rechazadas
+
+
 def _completar_carga(conexion: oracledb.Connection, resultado: ResultadoCarga) -> None:
     with conexion.cursor() as cursor:
         cursor.execute(
             """update etl_cargas
-                  set estado = 'COMPLETADA', fin = systimestamp, filas_leidas = :filas_leidas
+                  set estado = 'COMPLETADA', fin = systimestamp, filas_leidas = :filas_leidas,
+                      filas_cargadas = :filas_cargadas, filas_rechazadas = :filas_rechazadas
                 where id_carga = :id_carga""",
             filas_leidas=resultado.filas_leidas,
+            filas_cargadas=resultado.filas_cargadas,
+            filas_rechazadas=resultado.filas_rechazadas,
             id_carga=resultado.id_carga,
         )
     # Datos y estado se confirman juntos: no puede haber una carga completada sin sus filas.

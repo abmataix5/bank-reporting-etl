@@ -25,6 +25,7 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     print(f"Carga {resultado.id_carga} de {resultado.periodo} completada")
     for fichero, filas in resultado.filas_por_fichero.items():
         print(f"  {fichero}: {filas} filas")
+    print(f"Al modelo: {resultado.filas_cargadas}. Rechazadas: {resultado.filas_rechazadas}")
     return 0
 
 

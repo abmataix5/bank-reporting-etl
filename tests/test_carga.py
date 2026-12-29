@@ -9,6 +9,7 @@ import pytest
 from etl import staging
 from etl.carga import cargar_periodo
 from etl.cargar import main
+from tests.consultas import consultar, ultima_carga
 
 MUESTRA = Path(__file__).resolve().parent.parent / "data" / "muestra"
 # Enero es el mes con registros erroneos: staging debe aceptarlos todos.
@@ -32,20 +33,6 @@ def leer_csv(ruta: Path) -> tuple[list[str], list[list[str]]]:
     with ruta.open(encoding="utf-8", newline="") as fichero:
         cabecera, *filas = csv.reader(fichero)
     return cabecera, filas
-
-
-def consultar(conexion, consulta, **variables):
-    with conexion.cursor() as cursor:
-        cursor.execute(consulta, variables)
-        return cursor.fetchall()
-
-
-def ultima_carga(conexion):
-    return consultar(
-        conexion,
-        """select estado, filas_leidas, mensaje_error, fin
-             from etl_cargas order by id_carga desc fetch first row only""",
-    )[0]
 
 
 def filas_en_staging(conexion) -> int:
@@ -73,10 +60,10 @@ def test_staging_es_una_copia_exacta_del_csv(bd, fichero, tabla):
 def test_la_carga_queda_registrada(bd):
     resultado = cargar_periodo(bd, ENERO)
 
-    estado, filas_leidas, mensaje_error, fin = ultima_carga(bd)
-    assert (estado, mensaje_error) == ("COMPLETADA", None)
-    assert filas_leidas == sum(resultado.filas_por_fichero.values()) == filas_en_staging(bd)
-    assert fin is not None
+    carga = ultima_carga(bd)
+    assert (carga["estado"], carga["mensaje_error"]) == ("COMPLETADA", None)
+    assert carga["filas_leidas"] == resultado.filas_leidas == filas_en_staging(bd)
+    assert carga["fin"] is not None
 
 
 def test_los_lotes_no_pierden_filas(bd, monkeypatch):
@@ -145,11 +132,11 @@ def test_si_falla_el_ultimo_fichero_no_queda_nada_de_los_anteriores(bd, enero, e
     with pytest.raises((ValueError, OSError)):
         cargar_periodo(bd, enero)
 
-    estado, filas_leidas, mensaje_error, fin = ultima_carga(bd)
-    assert (estado, filas_leidas) == ("FALLIDA", None)
-    assert pista in mensaje_error
-    assert "tipos_cambio.csv" in mensaje_error
-    assert fin is not None
+    carga = ultima_carga(bd)
+    assert (carga["estado"], carga["filas_leidas"]) == ("FALLIDA", None)
+    assert pista in carga["mensaje_error"]
+    assert "tipos_cambio.csv" in carga["mensaje_error"]
+    assert carga["fin"] is not None
     assert filas_en_staging(bd) == 0
 
 

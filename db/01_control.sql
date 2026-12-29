@@ -19,6 +19,13 @@ create table if not exists etl_cargas (
         check (estado in ('EN_CURSO', 'COMPLETADA', 'FALLIDA')),
     constraint ck_etl_cargas_fin
         check ((estado = 'EN_CURSO' and fin is null) or (estado <> 'EN_CURSO' and fin is not null)),
+    -- Toda fila leida tiene que acabar cargada o rechazada: si se perdiera alguna, la carga
+    -- no podria darse por completada.
+    constraint ck_etl_cargas_filas
+        check (estado <> 'COMPLETADA'
+            or (filas_leidas is not null and filas_cargadas is not null
+                and filas_rechazadas is not null
+                and filas_leidas = filas_cargadas + filas_rechazadas)),
     constraint ck_etl_cargas_error
         check ((estado = 'FALLIDA' and mensaje_error is not null)
             or (estado <> 'FALLIDA' and mensaje_error is null))
@@ -33,9 +40,13 @@ create table if not exists etl_rechazos (
     fichero  varchar2(30 char)  not null,
     linea    number(10)         not null,
     control  varchar2(3 char)   not null,
+    -- DIRECTO: el registro incumple el control. ARRASTRE: es correcto, pero cae con su asiento.
+    tipo     varchar2(8 char)   not null,
     motivo   varchar2(200 char) not null,
-    constraint pk_etl_rechazos primary key (id_carga, fichero, linea, control),
-    constraint fk_etl_rechazos_carga foreign key (id_carga) references etl_cargas (id_carga)
+    -- Un registro se rechaza una sola vez, por el primer control que incumple.
+    constraint pk_etl_rechazos primary key (id_carga, fichero, linea),
+    constraint fk_etl_rechazos_carga foreign key (id_carga) references etl_cargas (id_carga),
+    constraint ck_etl_rechazos_tipo check (tipo in ('DIRECTO', 'ARRASTRE'))
 )
 /
 
