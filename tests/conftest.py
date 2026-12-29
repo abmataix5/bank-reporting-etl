@@ -6,11 +6,19 @@ from dataclasses import replace
 import pytest
 
 from etl.conexion import abrir_conexion, leer_configuracion
-from etl.esquema import crear_tablas
+from etl.esquema import crear_esquema
+
+# Primero las tablas que dependen de otras.
+ORDEN_DE_BORRADO = (
+    "apuntes", "asientos", "saldos_mensuales", "tipos_cambio", "cuentas", "clientes",
+    "stg_clientes", "stg_cuentas", "stg_apuntes", "stg_saldos", "stg_tipos_cambio",
+    "etl_rechazos", "etl_controles", "etl_cargas",
+)  # fmt: skip
 
 
 @pytest.fixture(scope="session")
 def conexion():
+    """El esquema se crea de cero una vez por ejecucion: siempre se prueba el codigo actual."""
     aplicacion = leer_configuracion()
     pruebas = replace(
         aplicacion,
@@ -21,16 +29,20 @@ def conexion():
     assert pruebas.usuario.upper() != aplicacion.usuario.upper()
 
     with abrir_conexion(pruebas) as conexion:
+        with conexion.cursor() as cursor:
+            cursor.execute("select table_name from user_tables")
+            for (tabla,) in cursor.fetchall():
+                cursor.execute(f'drop table "{tabla}" cascade constraints purge')
+        crear_esquema(conexion)
         yield conexion
 
 
 @pytest.fixture
 def bd(conexion):
-    """Tablas recien creadas y vacias. Se rehacen en cada test: no hay restos entre ellos."""
+    """Tablas vacias en cada test, para que no haya restos entre ellos."""
     conexion.rollback()
     with conexion.cursor() as cursor:
-        cursor.execute("select table_name from user_tables")
-        for (tabla,) in cursor.fetchall():
-            cursor.execute(f'drop table "{tabla}" cascade constraints purge')
-    crear_tablas(conexion)
+        for tabla in ORDEN_DE_BORRADO:
+            cursor.execute(f"delete from {tabla}")
+    conexion.commit()
     return conexion

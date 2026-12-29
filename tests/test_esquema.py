@@ -3,7 +3,8 @@ from datetime import date
 import oracledb
 import pytest
 
-from etl.esquema import crear_tablas, leer_sentencias
+from etl import esquema
+from etl.esquema import crear_esquema, leer_sentencias
 
 TABLAS = {
     "ETL_CARGAS", "ETL_RECHAZOS", "ETL_CONTROLES",
@@ -62,12 +63,12 @@ def test_se_crean_todas_las_tablas(bd):
         assert {tabla for (tabla,) in cursor} == TABLAS
 
 
-def test_crear_las_tablas_otra_vez_no_borra_los_datos(bd):
+def test_crear_el_esquema_otra_vez_no_borra_los_datos(bd):
     with bd.cursor() as cursor:
         cursor.execute("insert into etl_cargas (periodo) values ('2026-01')")
         bd.commit()
 
-        crear_tablas(bd)
+        crear_esquema(bd)
 
         cursor.execute("select count(*) from etl_cargas")
         assert cursor.fetchone() == (1,)
@@ -139,3 +140,18 @@ def test_una_sentencia_sin_barra_final_es_un_error(tmp_path):
 
     with pytest.raises(ValueError, match="01_ejemplo.sql"):
         leer_sentencias(guion)
+
+
+def test_un_paquete_que_no_compila_es_un_error(bd, tmp_path, monkeypatch):
+    """Oracle lo crearia igualmente y el fallo no se veria hasta la primera carga."""
+    guion = tmp_path / "01_roto.sql"
+    guion.write_text(
+        "create or replace procedure p_roto is\nbegin\n  no_existe;\nend;\n/\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(esquema, "CARPETA_SQL", tmp_path)
+    try:
+        with pytest.raises(ValueError, match="P_ROTO, linea 3"):
+            crear_esquema(bd)
+    finally:
+        with bd.cursor() as cursor:
+            cursor.execute("drop procedure p_roto")
