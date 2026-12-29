@@ -7,11 +7,14 @@ services:
       ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Falta ORACLE_PASSWORD en .env}
       APP_USER: ${APP_USER:?Falta APP_USER en .env}
       APP_USER_PASSWORD: ${APP_USER_PASSWORD:?Falta APP_USER_PASSWORD en .env}
+      TEST_USER: ${TEST_USER:?Falta TEST_USER en .env}
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:?Falta TEST_USER_PASSWORD en .env}
     ports:
       # Solo accesible desde este equipo, no desde la red.
       - "127.0.0.1:${ORACLE_PORT:-1521}:1521"
     volumes:
       - oracle_datos:/opt/oracle/oradata
+      - ./db/inicio:/container-entrypoint-initdb.d:ro
     healthcheck:
       # Script de la propia imagen: no da el visto bueno hasta que ha terminado
       # la inicializacion, incluida la creacion del usuario de la aplicacion.
