@@ -5,7 +5,7 @@ Todos los datos son ficticios.
 
 El proyecto responde a una pregunta: **¿de dónde sale esta cifra y por qué puedo fiarme de ella?**
 
-Estado: en construcción. Ya funcionan el generador de datos ficticios y la carga de los ficheros en Oracle.
+Estado: en construcción. Ya funcionan el generador de datos ficticios, la validación y la carga en Oracle.
 
 ## Requisitos
 
@@ -56,7 +56,7 @@ El modo con errores escribe también `errores_esperados.json`, con el fichero, l
 
 | Mes | Errores | Efecto |
 |---|---|---|
-| Primero | C01 a C06 | Se rechazan registros |
+| Primero | C01 a C06 y C09 | Se rechazan registros |
 | Segundo | C07: un saldo no cuadra por un céntimo | Bloquea la publicación |
 | Tercero | C08: falta un tipo de cambio | Bloquea la publicación |
 | Resto | Ninguno | |
@@ -70,23 +70,48 @@ python -m etl.generar_datos --con-errores --meses 4 --clientes 8 --asientos 15 -
 ## Carga en Oracle
 
 ```bash
-python -m etl.crear_tablas                      # se puede repetir: no borra datos
-python -m etl.cargar data/correctos/2026-01     # la carpeta indica el mes
+python -m etl.crear_esquema                      # se puede repetir: no borra datos
+python -m etl.cargar data/con_errores/2026-01    # la carpeta indica el mes
 ```
 
-Los ficheros se copian tal cual en las tablas de staging, incluidos los registros con errores. La carga es una sola transacción: entran los cinco ficheros o ninguno. Cada ejecución queda registrada:
+```mermaid
+flowchart LR
+    A[CSV] -->|Python| B[Staging]
+    B -->|pkg_validacion| C[Rechazos]
+    B -->|pkg_carga| D[Modelo]
+```
+
+1. **Staging.** Los ficheros se copian tal cual, como texto, incluidos los registros con errores.
+2. **Validación.** `pkg_validacion` aplica los controles y anota cada rechazo con su fichero, línea, control y motivo.
+3. **Modelo.** `pkg_carga` pasa los registros válidos y sustituye los datos de ese mes.
+
+Todo ocurre en una sola transacción: el mes entra completo o no cambia nada. Repetir una carga no duplica datos.
+
+| Control | Comprueba |
+|---|---|
+| C01 | Campos obligatorios informados |
+| C02 | Fechas, importes y valores admitidos |
+| C03 | Registros no repetidos, tampoco de otro mes |
+| C04 | La cuenta y el cliente existen |
+| C05 | La divisa es la de la cuenta |
+| C06 | Debe igual a haber en cada asiento |
+| C09 | La fecha pertenece al mes que se carga |
+
+Si se rechaza un apunte, se rechaza su asiento entero. El apunte con el error queda como `DIRECTO` y los demás del asiento como `ARRASTRE`:
 
 ```sql
-select id_carga, periodo, estado, filas_leidas, mensaje_error from etl_cargas order by id_carga;
+select fichero, linea, control, tipo, motivo from etl_rechazos where id_carga = 1 order by fichero, linea;
 ```
+
+Cada ejecución queda en `etl_cargas`, donde las filas leídas son siempre las cargadas más las rechazadas:
 
 | Estado | Significado |
 |---|---|
 | `EN_CURSO` | Ha empezado. Si no avanza, el proceso se cortó y no guardó ninguna fila |
-| `COMPLETADA` | Todas las filas están en la base de datos |
-| `FALLIDA` | No se guardó ninguna fila. El motivo está en `mensaje_error` |
+| `COMPLETADA` | El mes está en el modelo |
+| `FALLIDA` | No ha cambiado nada. El motivo está en `mensaje_error` |
 
-Las tablas están en tres scripts numerados: [control](db/01_control.sql), [staging](db/02_staging.sql) y [modelo](db/03_modelo.sql).
+Los scripts de [db](db) están numerados y se ejecutan en orden: tablas, vistas y paquetes.
 
 ## Tests
 
