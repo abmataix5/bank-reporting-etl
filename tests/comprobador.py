@@ -1,4 +1,4 @@
-"""Aplica los ocho controles a los CSV de una carpeta, sin usar el generador.
+"""Aplica los nueve controles a los CSV de una carpeta, sin usar el generador.
 
 Es deliberadamente independiente: si compartiera codigo con el generador, un mismo
 error en los dos pasaria desapercibido.
@@ -111,6 +111,8 @@ class _ComprobadorPeriodo:
                 control = "C04"
             elif fila["divisa"] != cuentas[fila["id_cuenta"]]["divisa"]:
                 control = "C05"
+            elif not fila["fecha"].startswith(self.periodo):
+                control = "C09"
             vistos.add(fila["id_apunte"])
 
             if control:

@@ -8,6 +8,7 @@ import random
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 from functools import partial
 from itertools import groupby
@@ -82,7 +83,7 @@ def introducir_errores(periodos: Sequence[DatosPeriodo], semilla: int) -> list[F
 
 
 def _con_registros_rechazables(azar: random.Random, datos: DatosPeriodo) -> FicherosPeriodo:
-    """Controles C01 a C06: se rechaza el registro y el mes se puede publicar."""
+    """Controles C01 a C06 y C09: se rechaza el registro y el mes se puede publicar."""
     ficheros = FicherosPeriodo.desde(datos)
     cliente = Fila.desde(datos.clientes[0])
     cuenta = Fila.desde(_cuentas_operables(datos)[0])
@@ -156,6 +157,7 @@ def _apuntes_con_asientos_erroneos(azar: random.Random, datos: DatosPeriodo) -> 
         _con_un_apunte_repetido,
         _en_otra_divisa,
         _descuadrado_en_un_centimo,
+        _con_fecha_de_otro_mes,
     ]
     correctos = [list(apuntes) for _, apuntes in groupby(datos.apuntes, lambda a: a.id_asiento)]
     operables = _cuentas_operables(datos)
@@ -198,6 +200,14 @@ def _descuadrado_en_un_centimo(numero: int, cuenta: Cuenta, anterior: Apunte) ->
     # Se marcan los dos apuntes: el error es del asiento, no de uno de ellos.
     asiento = _crear_cargo(numero, cuenta, anterior, haber=IMPORTE + UN_CENTIMO)
     return [fila.con_error("C06", "El debe y el haber difieren en un céntimo") for fila in asiento]
+
+
+def _con_fecha_de_otro_mes(numero: int, cuenta: Cuenta, anterior: Apunte) -> list[Fila]:
+    vispera = anterior.fecha.replace(day=1) - timedelta(days=1)
+    return [
+        fila.con_error("C09", "La fecha es del mes anterior", fecha=str(vispera))
+        for fila in _crear_cargo(numero, cuenta, anterior)
+    ]
 
 
 def _crear_cargo(

@@ -114,7 +114,23 @@
   {
     "periodo": "2026-01",
     "fichero": "apuntes.csv",
-    "linea": 50,
+    "linea": 48,
+    "control": "C09",
+    "clave": "AP-202601-90012-1",
+    "motivo": "La fecha es del mes anterior"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 49,
+    "control": "C09",
+    "clave": "AP-202601-90012-2",
+    "motivo": "La fecha es del mes anterior"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 52,
     "control": "C02",
     "clave": "AP-202601-90004-1",
     "motivo": "Día inexistente en la fecha"
@@ -122,9 +138,9 @@
   {
     "periodo": "2026-02",
     "fichero": "saldos.csv",
-    "linea": 16,
+    "linea": 13,
     "control": "C07",
-    "clave": "CTA000012",
+    "clave": "CTA000009",
     "motivo": "El saldo final tiene un céntimo de más"
   },
   {

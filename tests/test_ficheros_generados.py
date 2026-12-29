@@ -9,7 +9,7 @@ from etl.generar_datos import main
 from tests.comprobador import Hallazgo, comprobar_carpeta
 
 MUESTRA = Path(__file__).resolve().parent.parent / "data" / "muestra"
-CONTROLES = {f"C{numero:02}" for numero in range(1, 9)}
+CONTROLES = {f"C{numero:02}" for numero in range(1, 10)}
 TAMANO_PRUEBA = ["--meses", "4", "--clientes", "30", "--asientos", "200"]
 # Los mismos argumentos que documenta el README para regenerar la muestra.
 TAMANO_MUESTRA = ["--meses", "4", "--clientes", "8", "--asientos", "15"]
@@ -43,7 +43,7 @@ def con_errores(tmp_path_factory):
     return generar(tmp_path_factory.mktemp("con_errores"), "--con-errores", *TAMANO_PRUEBA)
 
 
-def test_los_datos_correctos_cumplen_los_ocho_controles(correctos):
+def test_los_datos_correctos_cumplen_todos_los_controles(correctos):
     assert comprobar_carpeta(correctos) == []
 
 
