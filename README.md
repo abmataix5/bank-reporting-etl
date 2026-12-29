@@ -1,96 +1,37 @@
 # bank-reporting-etl
 
-Mini sistema de reporting bancario: ficheros CSV, ETL en Python, Oracle con PL/SQL y Power BI.
-Todos los datos son ficticios.
+[![tests](https://github.com/abmataix5/bank-reporting-etl/actions/workflows/tests.yml/badge.svg)](https://github.com/abmataix5/bank-reporting-etl/actions/workflows/tests.yml)
+
+Mini sistema de reporting bancario con Python, Oracle y PL/SQL. Cada mes carga ficheros de clientes, cuentas, movimientos, saldos y tipos de cambio, comprueba que son correctos y que cuadran, y publica los informes.
 
 El proyecto responde a una pregunta: **¿de dónde sale esta cifra y por qué puedo fiarme de ella?**
 
-Estado: en construcción. Ya funcionan la carga, la validación, el cuadre y las vistas de reporting. Falta el informe en Power BI.
+- **Trazable.** Cada dato guarda la carga y la línea del fichero de la que viene.
+- **Todo o nada.** Un mes entra completo o no cambia nada, y repetir la carga no duplica datos.
+- **Nada se descarta en silencio.** Cada registro rechazado queda anotado con su motivo.
+- **Si no cuadra, no se publica.** Basta un céntimo de diferencia para bloquear el mes.
 
-## Requisitos
+Todos los datos son ficticios. Los controles son didácticos y no reproducen ninguna normativa real.
 
-- Docker con Docker Compose
-- Python 3.12
-- Git
+**Estado:** la carga, los controles y las vistas de reporting están terminados. Falta el informe en Power BI.
 
-## Puesta en marcha
-
-Desde la carpeta del proyecto, en macOS o Linux:
-
-1. Crea tu fichero de configuración y cambia las tres contraseñas:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Arranca Oracle. El comando termina cuando la base de datos está lista; la primera vez tarda más porque descarga la imagen:
-
-   ```bash
-   docker compose up -d --wait
-   ```
-
-3. Instala las dependencias en un entorno virtual:
-
-   ```bash
-   python3.12 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-
-4. Comprueba la conexión:
-
-   ```bash
-   python -m etl.comprobar_conexion
-   ```
-
-## Datos ficticios
-
-```bash
-python -m etl.generar_datos                 # datos correctos, en data/correctos
-python -m etl.generar_datos --con-errores   # con errores a propósito, en data/con_errores
-```
-
-Cada mes tiene su carpeta con cinco CSV: clientes, cuentas, apuntes, saldos y tipos de cambio. La misma semilla genera siempre los mismos ficheros.
-
-El modo con errores escribe también `errores_esperados.json`, con el fichero, la línea y el control que debe detectar cada error:
-
-| Mes | Errores | Efecto |
-|---|---|---|
-| Primero | C01 a C06 y C09 | Se rechazan registros |
-| Segundo | C07: un saldo no cuadra por un céntimo | Bloquea la publicación |
-| Tercero | C08: falta un tipo de cambio | Bloquea la publicación |
-| Resto | Ninguno | |
-
-En [data/muestra](data/muestra) hay una versión pequeña para verlos sin instalar nada. Si cambias el generador, actualízala:
-
-```bash
-python -m etl.generar_datos --con-errores --meses 4 --clientes 8 --asientos 15 --destino data/muestra
-```
-
-## Carga en Oracle
-
-```bash
-python -m etl.crear_esquema                      # se puede repetir: no borra datos
-python -m etl.cargar data/con_errores/2026-01    # la carpeta indica el mes
-```
+## Cómo funciona
 
 ```mermaid
 flowchart LR
-    A[CSV] -->|Python| B[Staging]
-    B -->|pkg_validacion| C[Rechazos]
-    B -->|pkg_carga| D[Modelo]
+    A[Ficheros CSV] -->|Python| B[Staging]
+    B -->|pkg_validacion| C[Rechazos con su motivo]
+    B -->|pkg_carga| D[Modelo contable]
     D -->|pkg_cuadre| E{¿Cuadra?}
     E -->|Sí| F[Vistas de reporting]
     E -->|No| G[Mes bloqueado]
+    F --> H[CSV para Power BI]
 ```
 
-1. **Staging.** Los ficheros se copian tal cual, como texto, incluidos los registros con errores.
-2. **Validación.** `pkg_validacion` aplica los controles y anota cada rechazo con su fichero, línea, control y motivo.
-3. **Modelo.** `pkg_carga` pasa los registros válidos y sustituye los datos de ese mes.
-
-4. **Cuadre.** `pkg_cuadre` comprueba los saldos y los tipos de cambio. Si algo falla, el mes queda cargado pero no se publica: las vistas de negocio no lo muestran.
-
-Todo ocurre en una sola transacción: el mes entra completo o no cambia nada. Repetir una carga no duplica datos.
+1. **Staging.** Python copia los ficheros tal cual, como texto, incluidos los registros con errores.
+2. **Validación.** Los registros incorrectos se apartan, con su fichero, línea, control y motivo.
+3. **Modelo.** Los registros válidos sustituyen a los que hubiera de ese mes.
+4. **Cuadre.** Si los saldos no se explican o falta un tipo de cambio, el mes queda cargado pero no se publica.
 
 | Control | Comprueba | Si falla |
 |---|---|---|
@@ -104,53 +45,106 @@ Todo ocurre en una sola transacción: el mes entra completo o no cambia nada. Re
 | C08 | Existe el tipo de cambio de cada movimiento y del cierre de mes | Bloquea el mes |
 | C09 | La fecha pertenece al mes que se carga | Rechaza el registro |
 
-Si se rechaza un apunte, se rechaza su asiento entero. El apunte con el error queda como `DIRECTO` y los demás del asiento como `ARRASTRE`:
+Si se rechaza un apunte, se rechaza su asiento entero: sin él, el debe y el haber ya no coincidirían.
 
-```sql
-select fichero, linea, control, tipo, motivo from etl_rechazos where id_carga = 1 order by fichero, linea;
-```
+## Pruébalo
 
-Cada ejecución queda en `etl_cargas`, donde las filas leídas son siempre las cargadas más las rechazadas:
+Necesitas Git, Docker con Docker Compose y Python 3.12. Los comandos son para macOS o Linux.
 
-| Estado | Significado |
-|---|---|
-| `EN_CURSO` | Ha empezado. Si no avanza, el proceso se cortó y no guardó ninguna fila |
-| `COMPLETADA` | El mes está en el modelo |
-| `FALLIDA` | No ha cambiado nada. El motivo está en `mensaje_error` |
+1. Descarga el proyecto y crea tu configuración. Cambia las tres contraseñas de `.env` antes de seguir:
 
-El comando termina con 0 si el mes se publica, con 1 si la carga falla y con 3 si se carga pero no cuadra. Así un planificador puede distinguir los tres casos.
+   ```bash
+   git clone https://github.com/abmataix5/bank-reporting-etl.git
+   cd bank-reporting-etl
+   cp .env.example .env
+   ```
 
-Los scripts de [db](db) están numerados y se ejecutan en orden: tablas, vistas y paquetes.
+2. Arranca Oracle. El comando termina cuando la base de datos está lista; la primera vez tarda más porque descarga la imagen:
 
-## Informes
+   ```bash
+   docker compose up -d --wait
+   ```
 
-```bash
-python -m etl.exportar    # un CSV por vista, en data/informes
-```
+3. Instala las dependencias y comprueba la conexión:
 
-| Vista | Contenido | Meses |
-|---|---|---|
-| `v_rep_saldos_mes` | Saldo de cada cuenta de cliente, en su divisa y en euros | Publicados |
-| `v_rep_movimientos_mes` | Entradas y salidas por país, tipo de cliente, divisa y concepto | Publicados |
-| `v_rep_calidad` | Filas leídas, cargadas y rechazadas | Todos |
-| `v_rep_controles` | Resultado de cada control | Todos |
-| `v_rep_incidencias` | Cada registro rechazado y cada motivo de bloqueo | Todos |
+   ```bash
+   python3.12 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   python -m etl.comprobar_conexion
+   ```
 
-Los movimientos se convierten a euros con el tipo de su día y los saldos, con el del último día del mes. Cada importe se redondea antes de sumar, así que los totales coinciden con la suma del detalle.
+4. Genera seis meses de datos con errores a propósito y cárgalos:
+
+   ```bash
+   python -m etl.generar_datos --con-errores
+   python -m etl.crear_esquema
+   for mes in data/con_errores/2026-*; do python -m etl.cargar "$mes"; done
+   ```
+
+5. Exporta los informes a `data/informes`:
+
+   ```bash
+   python -m etl.exportar
+   ```
+
+### Qué deberías ver
+
+`data/informes/v_rep_calidad.csv` resume los seis meses:
+
+| Mes | Leídas | Cargadas | Rechazadas | Publicado |
+|---|---|---|---|---|
+| 2026-01 | 5139 | 5112 | 27 | Sí |
+| 2026-02 | 5159 | 5159 | 0 | **No** |
+| 2026-03 | 5130 | 5130 | 0 | **No** |
+| 2026-04 | 5112 | 5112 | 0 | Sí |
+| 2026-05 | 5148 | 5148 | 0 | Sí |
+| 2026-06 | 5119 | 5119 | 0 | Sí |
+
+Y `v_rep_incidencias.csv` explica por qué. Por ejemplo, febrero está bloqueado por un céntimo en una sola cuenta:
+
+> C07 · `saldos.csv`, línea 254 · `CTA000250` · Saldo inicial 3963.28 más movimientos 5687.56 son 9650.84, y el fichero dice 9650.85
+
+Para verlo sin instalar nada, [data/muestra](data/muestra) contiene una versión pequeña de los ficheros, con la lista de los errores introducidos en [errores_esperados.json](data/muestra/errores_esperados.json).
 
 ## Tests
-
-Necesitan Oracle arrancado. Usan su propio usuario, `BANCA_TEST`, así que no tocan los datos de la aplicación:
 
 ```bash
 python -m pytest
 ```
 
-## Parar la base de datos
+Se ejecutan contra Oracle, con un usuario propio que no toca los datos de la aplicación. GitHub Actions los lanza en cada cambio, siguiendo estas mismas instrucciones.
+
+- **Hoja de respuestas.** El generador anota cada error que introduce, y los tests exigen que se detecten esos y ninguno más.
+- **Doble comprobación.** Los totales de los informes se comparan con un cálculo independiente hecho en Python a partir de los ficheros.
+
+## Documentación
+
+| Documento | Responde a |
+|---|---|
+| [Decisiones técnicas](docs/decisiones.md) | ¿Por qué se hizo así y qué limitaciones tiene? |
+| [Guía operativa](docs/guia_operativa.md) | Ha fallado una carga, ¿qué hago? |
+| [Diccionario de datos](docs/diccionario.md) | ¿Qué significa cada tabla y cada columna? |
+
+## Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| [etl](etl) | Python: generador de datos, carga y exportación |
+| [db](db) | Oracle: tablas, vistas y paquetes PL/SQL, en scripts numerados |
+| [tests](tests) | Tests y comprobador independiente |
+| [data/muestra](data/muestra) | Ficheros de ejemplo |
+| [docs](docs) | Documentación |
+
+Si cambias el generador, actualiza la muestra:
 
 ```bash
-docker compose down      # conserva los datos
-docker compose down -v   # borra también los datos
+python -m etl.generar_datos --con-errores --meses 4 --clientes 8 --asientos 15 --destino data/muestra
 ```
 
-Las contraseñas de `.env` se aplican al crear la base de datos. Si las cambias después, borra los datos con `down -v` y vuelve a arrancar.
+## Parar o borrar la base de datos
+
+```bash
+docker compose down      # para Oracle y conserva los datos
+docker compose down -v   # borra también los datos
+```

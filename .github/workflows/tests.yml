@@ -1,0 +1,46 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # Los mismos pasos que el README: si las instrucciones dejan de funcionar, se ve aqui.
+      # Las contrasenas de ejemplo bastan, porque esta base de datos se destruye al terminar.
+      - name: Configurar
+        run: cp .env.example .env
+
+      - name: Arrancar Oracle
+        run: docker compose up -d --wait
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar los tests
+        run: python -m pytest
+
+      - name: Recorrido completo del README
+        run: |
+          python -m etl.comprobar_conexion
+          python -m etl.crear_esquema
+          python -m etl.cargar data/muestra/2026-01
+          python -m etl.exportar
+
+      - name: Mostrar el registro de Oracle si algo falla
+        if: failure()
+        run: docker compose logs oracle
