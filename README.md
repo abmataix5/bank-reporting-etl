@@ -5,7 +5,7 @@ Todos los datos son ficticios.
 
 El proyecto responde a una pregunta: **¿de dónde sale esta cifra y por qué puedo fiarme de ella?**
 
-Estado: en construcción. Ya funcionan la conexión a Oracle y el generador de datos ficticios.
+Estado: en construcción. Ya funcionan el generador de datos ficticios y la carga de los ficheros en Oracle.
 
 ## Requisitos
 
@@ -17,7 +17,7 @@ Estado: en construcción. Ya funcionan la conexión a Oracle y el generador de d
 
 Desde la carpeta del proyecto, en macOS o Linux:
 
-1. Crea tu fichero de configuración y cambia las dos contraseñas:
+1. Crea tu fichero de configuración y cambia las tres contraseñas:
 
    ```bash
    cp .env.example .env
@@ -67,9 +67,30 @@ En [data/muestra](data/muestra) hay una versión pequeña para verlos sin instal
 python -m etl.generar_datos --con-errores --meses 4 --clientes 8 --asientos 15 --destino data/muestra
 ```
 
+## Carga en Oracle
+
+```bash
+python -m etl.crear_tablas                      # se puede repetir: no borra datos
+python -m etl.cargar data/correctos/2026-01     # la carpeta indica el mes
+```
+
+Los ficheros se copian tal cual en las tablas de staging, incluidos los registros con errores. La carga es una sola transacción: entran los cinco ficheros o ninguno. Cada ejecución queda registrada:
+
+```sql
+select id_carga, periodo, estado, filas_leidas, mensaje_error from etl_cargas order by id_carga;
+```
+
+| Estado | Significado |
+|---|---|
+| `EN_CURSO` | Ha empezado. Si no avanza, el proceso se cortó y no guardó ninguna fila |
+| `COMPLETADA` | Todas las filas están en la base de datos |
+| `FALLIDA` | No se guardó ninguna fila. El motivo está en `mensaje_error` |
+
+Las tablas están en tres scripts numerados: [control](db/01_control.sql), [staging](db/02_staging.sql) y [modelo](db/03_modelo.sql).
+
 ## Tests
 
-Necesitan Oracle arrancado:
+Necesitan Oracle arrancado. Usan su propio usuario, `BANCA_TEST`, así que no tocan los datos de la aplicación:
 
 ```bash
 python -m pytest
