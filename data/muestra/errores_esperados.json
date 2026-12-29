@@ -1,0 +1,138 @@
+[
+  {
+    "periodo": "2026-01",
+    "fichero": "clientes.csv",
+    "linea": 2,
+    "control": "C02",
+    "clave": "CLI90002",
+    "motivo": "Mes inexistente en la fecha"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "clientes.csv",
+    "linea": 4,
+    "control": "C01",
+    "clave": "CLI90001",
+    "motivo": "País sin informar"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "cuentas.csv",
+    "linea": 10,
+    "control": "C04",
+    "clave": "CTA900001",
+    "motivo": "El cliente no existe"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 4,
+    "control": "C02",
+    "clave": "AP-202601-90007-1",
+    "motivo": "Importe negativo"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 6,
+    "control": "C05",
+    "clave": "AP-202601-90010-1",
+    "motivo": "La divisa no es la de la cuenta"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 11,
+    "control": "C02",
+    "clave": "AP-202601-90003-1",
+    "motivo": "Fecha en formato dd/mm/aaaa"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 13,
+    "control": "C02",
+    "clave": "AP-202601-90005-1",
+    "motivo": "Importe con formato español"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 17,
+    "control": "C01",
+    "clave": "AP-202601-90002-1",
+    "motivo": "Importe sin informar"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 21,
+    "control": "C01",
+    "clave": "AP-202601-90001-1",
+    "motivo": "Fecha sin informar"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 23,
+    "control": "C04",
+    "clave": "AP-202601-90008-1",
+    "motivo": "La cuenta no existe"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 25,
+    "control": "C06",
+    "clave": "AP-202601-90011-1",
+    "motivo": "El debe y el haber difieren en un céntimo"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 26,
+    "control": "C06",
+    "clave": "AP-202601-90011-2",
+    "motivo": "El debe y el haber difieren en un céntimo"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 33,
+    "control": "C02",
+    "clave": "AP-202601-90006-1",
+    "motivo": "Importe igual a cero"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 40,
+    "control": "C03",
+    "clave": "AP-202601-00009-1",
+    "motivo": "Identificador de apunte repetido"
+  },
+  {
+    "periodo": "2026-01",
+    "fichero": "apuntes.csv",
+    "linea": 50,
+    "control": "C02",
+    "clave": "AP-202601-90004-1",
+    "motivo": "Día inexistente en la fecha"
+  },
+  {
+    "periodo": "2026-02",
+    "fichero": "saldos.csv",
+    "linea": 16,
+    "control": "C07",
+    "clave": "CTA000012",
+    "motivo": "El saldo final tiene un céntimo de más"
+  },
+  {
+    "periodo": "2026-03",
+    "fichero": "tipos_cambio.csv",
+    "linea": null,
+    "control": "C08",
+    "clave": "2026-03-20 GBP",
+    "motivo": "Falta un tipo de cambio que necesitan los apuntes"
+  }
+]

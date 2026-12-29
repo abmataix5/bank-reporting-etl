@@ -1,0 +1,11 @@
+id_cliente,tipo,pais,fecha_alta
+CLI90002,particular,ES,2025-13-01
+CLI00001,particular,ES,2018-01-31
+CLI90001,particular,,2018-01-31
+CLI00002,particular,ES,2016-02-24
+CLI00003,particular,DE,2015-12-23
+CLI00004,particular,ES,2016-01-19
+CLI00005,particular,ES,2015-04-19
+CLI00006,particular,PT,2022-11-12
+CLI00007,particular,ES,2021-08-10
+CLI00008,particular,FR,2023-07-06
