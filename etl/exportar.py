@@ -3,6 +3,7 @@
 import argparse
 import csv
 import sys
+import time
 from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
@@ -24,10 +25,27 @@ INFORMES = {
     "v_rep_incidencias": "periodo, fichero, linea, control, clave",
 }
 
+ESQUEMA_RECIEN_CAMBIADO = 1466  # ORA-01466
+INTENTOS = 20
+ESPERA_SEGUNDOS = 0.5
+
 
 def exportar_informes(conexion: oracledb.Connection, destino: Path) -> dict[str, int]:
     """Escribe un CSV por vista y devuelve cuantas filas tiene cada uno."""
     destino.mkdir(parents=True, exist_ok=True)
+    for _ in range(INTENTOS - 1):
+        try:
+            return _exportar_en_un_instante(conexion, destino)
+        except oracledb.DatabaseError as error:
+            # Durante un momento, Oracle no permite leer en modo "read only" una tabla recien
+            # creada. Cualquier otro error no se arregla esperando.
+            if error.args[0].code != ESQUEMA_RECIEN_CAMBIADO:
+                raise
+            time.sleep(ESPERA_SEGUNDOS)
+    return _exportar_en_un_instante(conexion, destino)
+
+
+def _exportar_en_un_instante(conexion: oracledb.Connection, destino: Path) -> dict[str, int]:
     conexion.rollback()
     filas = {}
     with conexion.cursor() as cursor:

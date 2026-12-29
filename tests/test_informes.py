@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from etl.carga import cargar_periodo
+from etl.esquema import crear_esquema
 from etl.exportar import INFORMES, exportar_informes
 from etl.generar_datos import main as generar_datos
 from tests.consultas import consultar
@@ -220,3 +221,11 @@ def test_se_exportan_todas_las_vistas_de_reporting(bd):
         bd, r"select lower(view_name) from user_views where view_name like 'V\_REP\_%' escape '\'"
     )
     assert {vista for (vista,) in vistas} == set(INFORMES)
+
+
+def test_se_puede_exportar_justo_despues_de_crear_el_esquema(bd, tmp_path):
+    with bd.cursor() as cursor:
+        # El error solo aparece con tablas nuevas, y las de los tests ya llevan un rato creadas.
+        cursor.execute("drop table etl_incidencias purge")
+    crear_esquema(bd)
+    assert set(exportar_informes(bd, tmp_path)) == {f"{vista}.csv" for vista in INFORMES}
