@@ -1,0 +1,25 @@
+services:
+  oracle:
+    # Version fijada para que todos los que clonen el proyecto usen la misma.
+    image: gvenzl/oracle-free:23.26.3-slim
+    container_name: banca-oracle
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Falta ORACLE_PASSWORD en .env}
+      APP_USER: ${APP_USER:?Falta APP_USER en .env}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?Falta APP_USER_PASSWORD en .env}
+    ports:
+      # Solo accesible desde este equipo, no desde la red.
+      - "127.0.0.1:${ORACLE_PORT:-1521}:1521"
+    volumes:
+      - oracle_datos:/opt/oracle/oradata
+    healthcheck:
+      # Script de la propia imagen: no da el visto bueno hasta que ha terminado
+      # la inicializacion, incluida la creacion del usuario de la aplicacion.
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+volumes:
+  oracle_datos:
