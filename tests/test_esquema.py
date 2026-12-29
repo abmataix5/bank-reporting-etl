@@ -7,7 +7,7 @@ from etl import esquema
 from etl.esquema import crear_esquema, leer_sentencias
 
 TABLAS = {
-    "ETL_CARGAS", "ETL_RECHAZOS", "ETL_CONTROLES",
+    "ETL_CARGAS", "ETL_RECHAZOS", "ETL_CONTROLES", "ETL_INCIDENCIAS", "ETL_CATALOGO_CONTROLES",
     "STG_CLIENTES", "STG_CUENTAS", "STG_APUNTES", "STG_SALDOS", "STG_TIPOS_CAMBIO",
     "CLIENTES", "CUENTAS", "ASIENTOS", "APUNTES", "SALDOS_MENSUALES", "TIPOS_CAMBIO",
 }  # fmt: skip

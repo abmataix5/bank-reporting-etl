@@ -6,6 +6,7 @@ error en los dos pasaria desapercibido.
 
 import csv
 import re
+from calendar import monthrange
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
@@ -152,6 +153,10 @@ class _ComprobadorPeriodo:
     def _comprobar_tipos_cambio(self, apuntes) -> None:
         disponibles = {(fila["fecha"], fila["divisa"]) for _, fila in self.tipos_cambio}
         necesarios = {(fila["fecha"], fila["divisa"]) for fila in apuntes}
+        # Los saldos se convierten con el tipo del ultimo dia del mes.
+        ano, mes = map(int, self.periodo.split("-"))
+        cierre = f"{self.periodo}-{monthrange(ano, mes)[1]}"
+        necesarios |= {(cierre, fila["divisa"]) for _, fila in self.cuentas if fila["divisa"]}
         for fecha, divisa in sorted(necesarios - disponibles):
             self._anotar("tipos_cambio.csv", None, "C08", f"{fecha} {divisa}")
 

@@ -8,11 +8,12 @@ import pytest
 from etl.conexion import abrir_conexion, leer_configuracion
 from etl.esquema import crear_esquema
 
-# Primero las tablas que dependen de otras.
+# Primero las tablas que dependen de otras. El catalogo de controles no se borra: lo
+# rellena el propio esquema.
 ORDEN_DE_BORRADO = (
     "apuntes", "asientos", "saldos_mensuales", "tipos_cambio", "cuentas", "clientes",
     "stg_clientes", "stg_cuentas", "stg_apuntes", "stg_saldos", "stg_tipos_cambio",
-    "etl_rechazos", "etl_controles", "etl_cargas",
+    "etl_rechazos", "etl_incidencias", "etl_controles", "etl_cargas",
 )  # fmt: skip
 
 

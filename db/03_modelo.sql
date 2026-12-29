@@ -109,7 +109,8 @@ comment on table tipos_cambio is 'Euros que vale una unidad de cada divisa, por 
 /
 
 -- Oracle crea indices para las claves primarias, pero no para las foraneas.
--- Las que apuntan a etl_cargas no lo llevan: las cargas no se borran ni se consulta por ellas.
+-- Las que apuntan a etl_cargas no lo llevan: las cargas no se borran, y para leer un mes
+-- entero compensa recorrer la tabla. Con mucho mas volumen se particionaria por mes.
 
 create index if not exists ix_cuentas_cliente on cuentas (id_cliente)
 /

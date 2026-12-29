@@ -201,7 +201,9 @@ def test_queda_el_resultado_de_cada_control(bd, tmp_path):
     resultados = consultar(
         bd, "select control, resultado, incidencias from etl_controles order by control"
     )
+    # Sin el asiento rechazado, los saldos de sus dos cuentas tampoco se explican (C07).
+    fallidos = {"C06": 2, "C07": 2}
     assert resultados == [
-        (control, "FALLIDO" if control == "C06" else "CORRECTO", 2 if control == "C06" else 0)
-        for control in ("C01", "C02", "C03", "C04", "C05", "C06", "C09")
+        (control, "FALLIDO" if control in fallidos else "CORRECTO", fallidos.get(control, 0))
+        for control in ("C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09")
     ]

@@ -15,6 +15,7 @@ def crear_esquema(conexion: oracledb.Connection) -> list[str]:
             for sentencia in leer_sentencias(guion):
                 cursor.execute(sentencia)
         _comprobar_compilacion(cursor)
+    conexion.commit()
     return [guion.name for guion in guiones]
 
 

@@ -38,6 +38,7 @@ CTA2,2026-01,200.00,1434.56
 fecha,divisa,tipo_a_eur
 2026-01-10,EUR,1.000000
 2026-01-31,USD,0.900000
+2026-01-31,EUR,1.000000
 """,
 }
 
@@ -58,6 +59,10 @@ class Mes:
     def repetir(self, fichero: str, linea: int, **valores: str) -> "Mes":
         """Anade al final una copia de una linea, con los cambios indicados."""
         self.filas[fichero].append({**self.filas[fichero][linea - 2], **valores})
+        return self
+
+    def quitar(self, fichero: str, linea: int) -> "Mes":
+        del self.filas[fichero][linea - 2]
         return self
 
     def escribir(self, carpeta: Path) -> Path:

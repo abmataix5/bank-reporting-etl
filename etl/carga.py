@@ -19,6 +19,7 @@ class ResultadoCarga:
     filas_por_fichero: dict[str, int]
     filas_cargadas: int
     filas_rechazadas: int
+    publicada: bool
 
     @property
     def filas_leidas(self) -> int:
@@ -30,8 +31,10 @@ def cargar_periodo(conexion: oracledb.Connection, carpeta: Path) -> ResultadoCar
     id_carga = _abrir_carga(conexion, periodo)
     try:
         filas_por_fichero = cargar_staging(conexion, id_carga, carpeta)
-        cargadas, rechazadas = _validar_y_cargar_modelo(conexion, id_carga)
-        resultado = ResultadoCarga(id_carga, periodo, filas_por_fichero, cargadas, rechazadas)
+        cargadas, rechazadas, publicada = _procesar(conexion, id_carga)
+        resultado = ResultadoCarga(
+            id_carga, periodo, filas_por_fichero, cargadas, rechazadas, publicada
+        )
         _completar_carga(conexion, resultado)
     except Exception as error:
         conexion.rollback()
@@ -61,16 +64,20 @@ def _abrir_carga(conexion: oracledb.Connection, periodo: str) -> int:
     return id_carga.getvalue()[0]
 
 
-def _validar_y_cargar_modelo(conexion: oracledb.Connection, id_carga: int) -> tuple[int, int]:
-    """Las reglas estan en PL/SQL, junto a los datos. Devuelve filas cargadas y rechazadas."""
+def _procesar(conexion: oracledb.Connection, id_carga: int) -> tuple[int, int, bool]:
+    """Valida, carga y cuadra. Las reglas estan en PL/SQL, junto a los datos.
+
+    Devuelve las filas cargadas, las rechazadas y si el mes se puede publicar.
+    """
     with conexion.cursor() as cursor:
         cursor.callproc("pkg_validacion.validar", [id_carga])
         cargadas = cursor.callfunc("pkg_carga.cargar_modelo", int, [id_carga])
+        publicada = cursor.callfunc("pkg_cuadre.cuadrar", str, [id_carga]) == "S"
         cursor.execute(
             "select count(*) from etl_rechazos where id_carga = :id_carga", id_carga=id_carga
         )
         (rechazadas,) = cursor.fetchone()
-    return cargadas, rechazadas
+    return cargadas, rechazadas, publicada
 
 
 def _completar_carga(conexion: oracledb.Connection, resultado: ResultadoCarga) -> None:
@@ -78,11 +85,13 @@ def _completar_carga(conexion: oracledb.Connection, resultado: ResultadoCarga) -
         cursor.execute(
             """update etl_cargas
                   set estado = 'COMPLETADA', fin = systimestamp, filas_leidas = :filas_leidas,
-                      filas_cargadas = :filas_cargadas, filas_rechazadas = :filas_rechazadas
+                      filas_cargadas = :filas_cargadas, filas_rechazadas = :filas_rechazadas,
+                      publicada = :publicada
                 where id_carga = :id_carga""",
             filas_leidas=resultado.filas_leidas,
             filas_cargadas=resultado.filas_cargadas,
             filas_rechazadas=resultado.filas_rechazadas,
+            publicada="S" if resultado.publicada else "N",
             id_carga=resultado.id_carga,
         )
     # Datos y estado se confirman juntos: no puede haber una carga completada sin sus filas.

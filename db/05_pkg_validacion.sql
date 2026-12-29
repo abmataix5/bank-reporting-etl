@@ -311,13 +311,14 @@ create or replace package body pkg_validacion as
     begin
         -- Se anotan tambien los controles sin incidencias: demuestra que se han ejecutado.
         insert into etl_controles (id_carga, control, resultado, incidencias)
-        select p_id_carga, c.column_value,
+        select p_id_carga, c.control,
                case when count(r.linea) = 0 then 'CORRECTO' else 'FALLIDO' end,
                count(r.linea)
-          from table(sys.odcivarchar2list('C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C09')) c
+          from etl_catalogo_controles c
           left join etl_rechazos r
-            on r.id_carga = p_id_carga and r.control = c.column_value and r.tipo = 'DIRECTO'
-         group by c.column_value;
+            on r.id_carga = p_id_carga and r.control = c.control and r.tipo = 'DIRECTO'
+         where c.efecto = 'RECHAZA'
+         group by c.control;
     end anotar_resultados;
 
     procedure validar (p_id_carga in etl_cargas.id_carga%type) is
